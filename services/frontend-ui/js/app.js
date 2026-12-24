@@ -21,7 +21,7 @@ const kpiTotal = document.getElementById('kpi-total');
 const kpiCritical = document.getElementById('kpi-critical');
 const kpiRecs = document.getElementById('kpi-recs');
 
-const svgHotspotLayer = document.getElementById('hotspot-layer');
+const mapContainer = document.getElementById('leaflet-map');
 const feedbackTableBody = document.getElementById('feedback-table-body');
 const recommendationsTableBody = document.getElementById('recommendations-table-body');
 
@@ -97,42 +97,173 @@ form.addEventListener('submit', async (e) => {
 });
 
 // ============================================================================
-// Map rendering
+// Leaflet Map Rendering & Accurate Location Picker
 // ============================================================================
-const projectCoords = (lat, lng) => {
-    const x = ((lng + 180) / 360) * 800;
-    const y = ((90 - lat) / 180) * 400; // SVG height is 400
-    return { x, y };
+const INTENSITY_COLORS = {
+    critical: '#DC2626',
+    high: '#EA580C',
+    medium: '#F59E0B',
+    low: '#10B981',
+    info: '#3B82F6'
+};
+
+let leafletMap = null;
+let hotspotLayerGroup = null;
+let selectedLocationMarker = null;
+
+const isValidCoord = (lat, lng) =>
+    Number.isFinite(lat) && Number.isFinite(lng) &&
+    lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
+
+const updateSelectedMarker = (lat, lng, shouldPan = false) => {
+    if (!leafletMap || !isValidCoord(lat, lng)) return;
+    if (!selectedLocationMarker) {
+        selectedLocationMarker = L.marker([lat, lng], {
+            title: 'Selected Feedback Location'
+        }).addTo(leafletMap);
+    } else {
+        selectedLocationMarker.setLatLng([lat, lng]);
+    }
+    selectedLocationMarker.bindPopup(
+        `<div class="hotspot-popup-title">Selected Location</div>
+         <div class="hotspot-popup-meta">Lat: ${lat.toFixed(6)}<br>Lng: ${lng.toFixed(6)}</div>`
+    );
+    if (shouldPan) {
+        leafletMap.panTo([lat, lng]);
+    }
+};
+
+const initLeafletMap = () => {
+    if (!mapContainer || typeof L === 'undefined') {
+        logStatus('Leaflet library failed to load; map unavailable.', true);
+        return;
+    }
+
+    const initialLat = parseFloat(latInput.value);
+    const initialLng = parseFloat(lngInput.value);
+    const startLat = isValidCoord(initialLat, initialLng) ? initialLat : 22.5937;
+    const startLng = isValidCoord(initialLat, initialLng) ? initialLng : 78.9629;
+
+    leafletMap = L.map(mapContainer, {
+        center: [startLat, startLng],
+        zoom: 5,
+        zoomControl: true,
+        scrollWheelZoom: true
+    });
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors'
+    }).addTo(leafletMap);
+
+    hotspotLayerGroup = L.layerGroup().addTo(leafletMap);
+
+    if (isValidCoord(initialLat, initialLng)) {
+        updateSelectedMarker(initialLat, initialLng, false);
+    }
+
+    // Allow clicking anywhere on the map to set accurate simulator coordinates
+    leafletMap.on('click', (e) => {
+        const lat = e.latlng.lat;
+        const lng = e.latlng.lng;
+        latInput.value = lat.toFixed(6);
+        lngInput.value = lng.toFixed(6);
+        updateSelectedMarker(lat, lng, false);
+        if (selectedLocationMarker) {
+            selectedLocationMarker.openPopup();
+        }
+    });
+
+    // Keep marker synced when user edits lat/lng inputs directly
+    const syncMarkerFromInputs = () => {
+        const lat = parseFloat(latInput.value);
+        const lng = parseFloat(lngInput.value);
+        if (isValidCoord(lat, lng)) {
+            updateSelectedMarker(lat, lng, true);
+        }
+    };
+    latInput.addEventListener('change', syncMarkerFromInputs);
+    lngInput.addEventListener('change', syncMarkerFromInputs);
+
+    // Ensure proper rendering after layout settles or window resizes
+    window.addEventListener('resize', () => {
+        if (leafletMap) leafletMap.invalidateSize();
+    });
+    setTimeout(() => {
+        if (leafletMap) leafletMap.invalidateSize();
+    }, 150);
 };
 
 const renderHotspots = (hotspots) => {
-    svgHotspotLayer.innerHTML = '';
     let criticalCount = 0;
+
+    if (!leafletMap || !hotspotLayerGroup) {
+        hotspots.forEach(hs => {
+            if (hs.intensity === 'critical') criticalCount++;
+        });
+        safeSetText(kpiCritical, criticalCount.toString());
+        return;
+    }
+
+    hotspotLayerGroup.clearLayers();
+    const bounds = [];
 
     hotspots.forEach(hs => {
         if (hs.intensity === 'critical') criticalCount++;
-        const { x, y } = projectCoords(hs.center_coords.lat, hs.center_coords.lng);
-        const r = Math.max(10, Math.min(40, hs.feedback_count * 2));
-        
-        let color = 'var(--color-info)'; 
-        if (hs.intensity === 'critical') color = 'var(--color-critical)';
-        else if (hs.intensity === 'high') color = 'var(--color-high)';
-        else if (hs.intensity === 'medium') color = 'var(--color-medium)';
-        else if (hs.intensity === 'low') color = 'var(--color-low)';
 
-        const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-        circle.setAttribute('cx', x.toString());
-        circle.setAttribute('cy', y.toString());
-        circle.setAttribute('r', r.toString());
-        circle.setAttribute('fill', color);
-        circle.setAttribute('opacity', '0.6');
-        
-        const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
-        title.textContent = `${sanitizeHTML(hs.region_name)} - ${sanitizeHTML(hs.dominant_category)}`;
-        circle.appendChild(title);
+        const coords = hs.center_coords;
+        if (!coords || !isValidCoord(coords.lat, coords.lng)) return;
 
-        svgHotspotLayer.appendChild(circle);
+        const color = INTENSITY_COLORS[hs.intensity] || INTENSITY_COLORS.info;
+        const count = Number(hs.feedback_count) || 1;
+        const radiusPx = Math.max(8, Math.min(28, 6 + count * 2));
+        const radiusKm = Number(hs.radius_km) || 0;
+
+        // Geographic coverage ring when radius_km is provided
+        if (radiusKm > 0) {
+            L.circle([coords.lat, coords.lng], {
+                radius: radiusKm * 1000,
+                color: color,
+                weight: 1,
+                opacity: 0.45,
+                fillColor: color,
+                fillOpacity: 0.12
+            }).addTo(hotspotLayerGroup);
+        }
+
+        const marker = L.circleMarker([coords.lat, coords.lng], {
+            radius: radiusPx,
+            color: '#FFFFFF',
+            weight: 2,
+            fillColor: color,
+            fillOpacity: 0.78
+        }).addTo(hotspotLayerGroup);
+
+        const regionName = sanitizeHTML(hs.region_name || 'Unknown Region');
+        const category = sanitizeHTML((hs.dominant_category || 'other').replace(/_/g, ' '));
+        const intensity = sanitizeHTML(hs.intensity || 'low');
+        const urgency = Number.isFinite(hs.avg_urgency_score) ? hs.avg_urgency_score.toFixed(1) : 'N/A';
+
+        marker.bindPopup(
+            `<div class="hotspot-popup-title">${regionName}</div>
+             <div class="hotspot-popup-meta">
+               <strong>Category:</strong> ${category}<br>
+               <strong>Feedback Count:</strong> ${count}<br>
+               <strong>Avg Urgency:</strong> ${urgency} / 10<br>
+               <strong>Coords:</strong> ${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}
+             </div>
+             <span class="hotspot-popup-badge" style="background:${color}">${intensity}</span>`
+        );
+
+        marker.bindTooltip(`${regionName} — ${category}`, { direction: 'top' });
+        bounds.push([coords.lat, coords.lng]);
     });
+
+    if (bounds.length === 1) {
+        leafletMap.setView(bounds[0], 11);
+    } else if (bounds.length > 1) {
+        leafletMap.fitBounds(bounds, { padding: [36, 36], maxZoom: 12 });
+    }
 
     safeSetText(kpiCritical, criticalCount.toString());
 };
@@ -333,6 +464,7 @@ chatForm.addEventListener('submit', async (e) => {
 
 // Initialization
 document.addEventListener('DOMContentLoaded', () => {
+    initLeafletMap();
     logStatus('Dashboard initialized. System ready.');
     refreshAnalysis();
     
@@ -418,6 +550,9 @@ const navigateToSection = (targetId) => {
             } else if (dashboardContent) {
                 targetElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
             }
+        }
+        if (targetId === 'panel-map' && leafletMap) {
+            setTimeout(() => leafletMap.invalidateSize(), 300);
         }
     }
 };

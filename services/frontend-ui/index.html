@@ -5,12 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Civic Connect Dashboard</title>
     
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://ui-avatars.com; connect-src 'self' https://*.onrender.com https://*.supabase.co; object-src 'none'; base-uri 'self';">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://ui-avatars.com https://*.tile.openstreetmap.org https://unpkg.com; connect-src 'self' https://*.onrender.com https://*.supabase.co https://*.tile.openstreetmap.org; object-src 'none'; base-uri 'self';">
     <meta http-equiv="X-Content-Type-Options" content="nosniff">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
     
     <link rel="stylesheet" href="styles/styles.css">
 </head>
@@ -105,9 +106,10 @@
                 <form id="feedback-form" class="sim-form" style="margin-top: 10px;">
                     <textarea id="feedback-text" rows="2" placeholder="Simulate feedback..."></textarea>
                     <div style="display:flex; gap:0.5rem">
-                        <input type="number" id="feedback-lat" value="26.8467" style="width:50%" placeholder="Lat">
-                        <input type="number" id="feedback-lng" value="80.9462" style="width:50%" placeholder="Lng">
+                        <input type="number" step="any" id="feedback-lat" value="26.8467" style="width:50%" placeholder="Lat" aria-label="Latitude">
+                        <input type="number" step="any" id="feedback-lng" value="80.9462" style="width:50%" placeholder="Lng" aria-label="Longitude">
                     </div>
+                    <small style="color:var(--color-text-muted); font-size:0.7rem;">Tip: Click on the map to set exact coordinates.</small>
                     <button type="submit" class="btn-primary" id="submit-feedback-btn">Submit</button>
                 </form>
                 <div id="sim-status" style="margin-top:10px;"></div>
@@ -157,12 +159,7 @@
                         <button id="refresh-analysis-btn" class="btn-primary" style="padding: 0.25rem 0.75rem; font-size: 0.75rem;">Refresh Analysis</button>
                     </div>
                     <div class="panel-content map-container" id="heatmap-container">
-                        <svg id="heatmap-svg" viewBox="0 0 800 400" preserveAspectRatio="xMidYMid meet">
-                            <!-- Background map outline will go here -->
-                            <rect width="800" height="400" fill="#E8F4F8"/>
-                            <g id="heatmap-grid" stroke="var(--color-border-light)" stroke-width="1"></g>
-                            <g id="hotspot-layer"></g>
-                        </svg>
+                        <div id="leaflet-map" aria-label="Interactive infrastructure feedback map"></div>
                     </div>
                 </div>
             </div>
@@ -234,6 +231,7 @@
         <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>
     </button>
 
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <script type="module" src="js/security.js"></script>
     <script type="module" src="js/app.js"></script>
 </body>
