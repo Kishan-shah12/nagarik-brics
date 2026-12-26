@@ -1,0 +1,57 @@
+name: "✨ Feature Request"
+description: "Suggest a new feature or enhancement for NagarikBRICS."
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        We love hearing new ideas to make NagarikBRICS more helpful for citizens and policymakers!
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: "Area"
+      description: "Which part of the platform does this relate to?"
+      options:
+        - "Frontend UI / Map / Accessibility"
+        - "Java Ingestion Gateway"
+        - "Python AI Core / Gemini Pipeline"
+        - "Serverless AI Assistant"
+        - "Security / Performance"
+        - "Docs / Developer Experience"
+        - "Other"
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: "Problem / Motivation"
+      description: "What problem are you trying to solve or what opportunity does this unlock?"
+      placeholder: "I'm currently unable to..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: "Proposed Solution"
+      description: "Describe how you think this feature should work."
+      placeholder: "Add a filter dropdown on the map header to..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: "Alternatives Considered"
+      description: "Optional — any other approaches you considered."
+
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: "Contribution Interest"
+      options:
+        - label: "I'd be happy to help implement this (via Pull Request)."
+          required: false

@@ -1,0 +1,80 @@
+name: "🐛 Bug Report"
+description: "Report a bug or unexpected behavior in NagarikBRICS."
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug!
+        ⚠️ **Found a security vulnerability?** Please do **not** report it here — follow [SECURITY.md](../../SECURITY.md) privately.
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: "Affected Component"
+      description: "Which part of NagarikBRICS is affected?"
+      options:
+        - "Frontend UI (services/frontend-ui)"
+        - "Java Ingestion Gateway (services/java-ingestion)"
+        - "Python AI Core (services/python-ai-core)"
+        - "Serverless AI API (api/index.py)"
+        - "Docker / Deployment / Config"
+        - "Documentation"
+        - "Other"
+    validations:
+      required: true
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: "What happened?"
+      description: "Clear, concise summary of the bug."
+      placeholder: "Describe what went wrong..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: "Steps to Reproduce"
+      description: "Help us reproduce the issue step by step."
+      placeholder: |
+        1. Go to '...'
+        2. Run or click '...'
+        3. See error '...'
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: "Expected Behavior"
+      description: "What did you expect to happen instead?"
+      placeholder: "The map should center on the selected hotspot..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: "Logs / Screenshots"
+      description: "Paste relevant console errors, API responses, or drag-and-drop screenshots. Never paste secrets or API keys!"
+      render: text
+
+  - type: input
+    id: environment
+    attributes:
+      label: "Environment"
+      description: "OS, browser, Docker/Node/Python/Java version if relevant."
+      placeholder: "e.g., macOS 15, Chrome 131, Python 3.11"
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: "Quick Checklist"
+      options:
+        - label: "I searched existing issues and this isn't a duplicate."
+          required: true
+        - label: "I removed any API keys, tokens, or personal data from my report."
+          required: true

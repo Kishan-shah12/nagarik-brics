@@ -1,0 +1,32 @@
+name: "📚 Documentation Improvement"
+description: "Report missing, outdated, or unclear documentation."
+title: "[Docs]: "
+labels: ["documentation"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Great docs help everyone! Let us know what can be clearer.
+
+  - type: input
+    id: file
+    attributes:
+      label: "Document or Section"
+      description: "Which file or section needs updating?"
+      placeholder: "e.g., README.md — Local Setup"
+    validations:
+      required: true
+
+  - type: textarea
+    id: details
+    attributes:
+      label: "What should be improved?"
+      description: "Describe the typo, outdated info, or missing explanation."
+    validations:
+      required: true
+
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: "Suggested Text (Optional)"
+      description: "Share any wording or example you'd like to propose."

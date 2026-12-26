@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: "🛡️ Report a Security Vulnerability (Private)"
+    url: "https://github.com/Kishan-shah12/nagarik-brics/security/advisories/new"
+    about: "Please report security issues privately — see SECURITY.md for full details."
+  - name: "🤝 Contributing Guidelines"
+    url: "https://github.com/Kishan-shah12/nagarik-brics/blob/main/CONTRIBUTING.md"
+    about: "Read how to set up the project, run tests, and follow our contribution rights."
