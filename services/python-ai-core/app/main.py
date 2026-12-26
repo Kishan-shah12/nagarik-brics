@@ -493,20 +493,44 @@ async def ai_chat(
         )
 
 @app.get("/api/v1/ai/feedback/recent", tags=["AI Analysis"], summary="Get recent feedback")
-async def get_recent_feedback(request: Request):
+async def get_recent_feedback(
+    request: Request,
+    limit: int = Query(default=50, ge=1, le=200, description="Maximum feedback records to return."),
+):
     gemini_svc: GeminiService = request.app.state.gemini_service
     if not gemini_svc.use_supabase:
-        return {"data": []}
+        records = gemini_svc.feedback_store[-limit:][::-1]
+        return {
+            "data": [
+                {
+                    "feedback_id": r.get("feedback_id", ""),
+                    "source": "App",
+                    "message": r.get("raw_text", ""),
+                    "tag": r.get("category", ""),
+                    "urgency": r.get("urgency_score", 1),
+                    "region_name": r.get("region_name", "Unknown"),
+                    "country_code": r.get("country_code", ""),
+                    "lat": (r.get("location_coords") or {}).get("lat"),
+                    "lng": (r.get("location_coords") or {}).get("lng"),
+                }
+                for r in records
+            ]
+        }
     try:
-        resp = gemini_svc.supabase.table("citizen_feedback").select("*").order("created_at", desc=True).limit(5).execute()
+        resp = gemini_svc.supabase.table("citizen_feedback").select("*").order("created_at", desc=True).limit(limit).execute()
         # format data for frontend
         data = []
         for r in resp.data:
             data.append({
+                "feedback_id": r.get("feedback_id", ""),
                 "source": "App",
                 "message": r.get("raw_text", ""),
                 "tag": r.get("category", ""),
-                "urgency": r.get("urgency_score", 1)
+                "urgency": r.get("urgency_score", 1),
+                "region_name": r.get("region_name", "Unknown"),
+                "country_code": r.get("country_code", ""),
+                "lat": r.get("lat"),
+                "lng": r.get("lng"),
             })
         return {"data": data}
     except Exception as exc:

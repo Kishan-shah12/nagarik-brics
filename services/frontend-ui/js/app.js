@@ -114,11 +114,41 @@ const INTENSITY_COLORS = {
 
 let leafletMap = null;
 let hotspotLayerGroup = null;
+let requestLayerGroup = null;
 let selectedLocationMarker = null;
 
 const isValidCoord = (lat, lng) =>
     Number.isFinite(lat) && Number.isFinite(lng) &&
     lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
+
+/**
+ * Separates markers that share identical (or nearly identical) coordinates
+ * using a tiny circular offset so every marker stays visible and clickable.
+ */
+const spreadOverlappingCoords = (items, getCoords) => {
+    const buckets = new Map();
+    items.forEach((item, idx) => {
+        const c = getCoords(item);
+        if (!c || !isValidCoord(c.lat, c.lng)) return;
+        const key = `${c.lat.toFixed(4)},${c.lng.toFixed(4)}`;
+        if (!buckets.has(key)) buckets.set(key, []);
+        buckets.get(key).push({ idx, lat: c.lat, lng: c.lng });
+    });
+
+    const adjusted = items.map(item => getCoords(item));
+    buckets.forEach(group => {
+        if (group.length <= 1) return;
+        const radiusDeg = 0.008; // ~850m visual separation
+        group.forEach((entry, i) => {
+            const angle = (2 * Math.PI * i) / group.length;
+            adjusted[entry.idx] = {
+                lat: entry.lat + radiusDeg * Math.sin(angle),
+                lng: entry.lng + radiusDeg * Math.cos(angle),
+            };
+        });
+    });
+    return adjusted;
+};
 
 const updateSelectedMarker = (lat, lng, shouldPan = false) => {
     if (!leafletMap || !isValidCoord(lat, lng)) return;
@@ -162,6 +192,7 @@ const initLeafletMap = () => {
     }).addTo(leafletMap);
 
     hotspotLayerGroup = L.layerGroup().addTo(leafletMap);
+    requestLayerGroup = L.layerGroup().addTo(leafletMap);
 
     if (isValidCoord(initialLat, initialLng)) {
         updateSelectedMarker(initialLat, initialLng, false);
@@ -213,20 +244,28 @@ const renderHotspots = (hotspots) => {
     hotspotLayerGroup.clearLayers();
     const bounds = [];
 
-    hotspots.forEach(hs => {
+    const adjustedCoords = spreadOverlappingCoords(
+        hotspots,
+        (hs) => hs.center_coords && isValidCoord(hs.center_coords.lat, hs.center_coords.lng)
+            ? { lat: hs.center_coords.lat, lng: hs.center_coords.lng }
+            : null
+    );
+
+    hotspots.forEach((hs, idx) => {
         if (hs.intensity === 'critical') criticalCount++;
 
-        const coords = hs.center_coords;
-        if (!coords || !isValidCoord(coords.lat, coords.lng)) return;
+        const origCoords = hs.center_coords;
+        const displayCoords = adjustedCoords[idx];
+        if (!origCoords || !displayCoords || !isValidCoord(origCoords.lat, origCoords.lng)) return;
 
         const color = INTENSITY_COLORS[hs.intensity] || INTENSITY_COLORS.info;
         const count = Number(hs.feedback_count) || 1;
-        const radiusPx = Math.max(8, Math.min(28, 6 + count * 2));
+        const radiusPx = Math.max(9, Math.min(28, 7 + count * 2));
         const radiusKm = Number(hs.radius_km) || 0;
 
-        // Geographic coverage ring when radius_km is provided
+        // Geographic coverage ring anchored at the true cluster center
         if (radiusKm > 0) {
-            L.circle([coords.lat, coords.lng], {
+            L.circle([origCoords.lat, origCoords.lng], {
                 radius: radiusKm * 1000,
                 color: color,
                 weight: 1,
@@ -236,12 +275,12 @@ const renderHotspots = (hotspots) => {
             }).addTo(hotspotLayerGroup);
         }
 
-        const marker = L.circleMarker([coords.lat, coords.lng], {
+        const marker = L.circleMarker([displayCoords.lat, displayCoords.lng], {
             radius: radiusPx,
             color: '#FFFFFF',
             weight: 2,
             fillColor: color,
-            fillOpacity: 0.78
+            fillOpacity: 0.82
         }).addTo(hotspotLayerGroup);
 
         const regionName = sanitizeHTML(hs.region_name || 'Unknown Region');
@@ -253,15 +292,15 @@ const renderHotspots = (hotspots) => {
             `<div class="hotspot-popup-title">${regionName}</div>
              <div class="hotspot-popup-meta">
                <strong>Category:</strong> ${category}<br>
-               <strong>Feedback Count:</strong> ${count}<br>
+               <strong>Citizen Requests:</strong> ${count}<br>
                <strong>Avg Urgency:</strong> ${urgency} / 10<br>
-               <strong>Coords:</strong> ${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}
+               <strong>Coords:</strong> ${origCoords.lat.toFixed(5)}, ${origCoords.lng.toFixed(5)}
              </div>
              <span class="hotspot-popup-badge" style="background:${color}">${intensity}</span>`
         );
 
-        marker.bindTooltip(`${regionName} — ${category}`, { direction: 'top' });
-        bounds.push([coords.lat, coords.lng]);
+        marker.bindTooltip(`${regionName} — ${category} (${count})`, { direction: 'top' });
+        bounds.push([displayCoords.lat, displayCoords.lng]);
     });
 
     if (bounds.length === 1) {
@@ -271,6 +310,60 @@ const renderHotspots = (hotspots) => {
     }
 
     safeSetText(kpiCritical, criticalCount.toString());
+};
+
+const renderIndividualRequests = (items) => {
+    if (!leafletMap || !requestLayerGroup) return;
+    requestLayerGroup.clearLayers();
+
+    const withCoords = (items || []).filter(item =>
+        isValidCoord(Number(item.lat), Number(item.lng))
+    );
+    if (withCoords.length === 0) return;
+
+    const adjusted = spreadOverlappingCoords(
+        withCoords,
+        (item) => ({ lat: Number(item.lat), lng: Number(item.lng) })
+    );
+
+    const bounds = [];
+    withCoords.forEach((item, idx) => {
+        const display = adjusted[idx];
+        const urgency = Number(item.urgency) || 1;
+        const color = urgency >= 8 ? INTENSITY_COLORS.critical
+            : urgency >= 6 ? INTENSITY_COLORS.high
+            : urgency >= 4 ? INTENSITY_COLORS.medium
+            : INTENSITY_COLORS.low;
+
+        const pin = L.circleMarker([display.lat, display.lng], {
+            radius: 6,
+            color: '#1F2937',
+            weight: 1.5,
+            fillColor: color,
+            fillOpacity: 0.95
+        }).addTo(requestLayerGroup);
+
+        const msg = sanitizeHTML(item.message || '');
+        const tag = sanitizeHTML((item.tag || 'other').replace(/_/g, ' '));
+        const region = sanitizeHTML(item.region_name || 'Unknown');
+
+        pin.bindPopup(
+            `<div class="hotspot-popup-title">Citizen Request — ${tag}</div>
+             <div class="hotspot-popup-meta">
+               ${msg}<br>
+               <strong>Region:</strong> ${region}<br>
+               <strong>Urgency:</strong> ${urgency} / 10<br>
+               <strong>Coords:</strong> ${Number(item.lat).toFixed(5)}, ${Number(item.lng).toFixed(5)}
+             </div>`
+        );
+        bounds.push([display.lat, display.lng]);
+    });
+
+    if (bounds.length === 1) {
+        leafletMap.setView(bounds[0], 11);
+    } else if (bounds.length > 1) {
+        leafletMap.fitBounds(bounds, { padding: [36, 36], maxZoom: 12 });
+    }
 };
 
 // ============================================================================
@@ -334,6 +427,7 @@ const fetchAndRenderFeedback = async () => {
         const result = await res.json();
         
         if (res.ok && result.data && result.data.length > 0) {
+            renderIndividualRequests(result.data);
             feedbackTableBody.innerHTML = result.data.map(item => `
                 <tr>
                     <td>${item.source || 'App'}</td>
@@ -343,6 +437,7 @@ const fetchAndRenderFeedback = async () => {
                 </tr>
             `).join('');
         } else {
+            renderIndividualRequests([]);
             feedbackTableBody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:#999">No recent feedback</td></tr>`;
         }
     } catch (err) {
