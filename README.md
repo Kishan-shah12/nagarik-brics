@@ -265,4 +265,6 @@ Every recommendation produced by NagarikBRICS maps directly to the UN Sustainabl
 
 ## 📄 License & Attribution
 
-Designed and engineered for **Build with AI** as an open Digital Public Good (DPG). Released under the [MIT License](LICENSE).
+Copyright (c) 2026 **Kishan Sah** ([LinkedIn](https://www.linkedin.com/in/kishan-sah-b97a73315/)).
+
+Designed and engineered for **Build with AI** as an open Digital Public Good (DPG). Released under the [MIT License](LICENSE). Any redistribution or reuse must retain the original copyright notice and license terms.
