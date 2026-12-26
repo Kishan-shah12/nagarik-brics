@@ -1,0 +1,149 @@
+# Copyright (c) 2026 Kishan Sah (https://www.linkedin.com/in/kishan-sah-b97a73315/)
+# Licensed under the MIT License. See LICENSE in the project root for details.
+
+name: "CI Checks"
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend-checks:
+    name: "Frontend Syntax & Security Tests"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Syntax check JavaScript files
+        run: |
+          node --check services/frontend-ui/js/app.js
+          node --check services/frontend-ui/js/security.js
+
+      - name: Run frontend security & contract test runner
+        run: node services/frontend-ui/tests/test_runner.js
+
+  python-checks:
+    name: "Python Syntax Checks"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Compile-check Python modules
+        run: |
+          python3 -m py_compile api/index.py
+          python3 -m py_compile services/python-ai-core/app/__init__.py \
+            services/python-ai-core/app/config.py \
+            services/python-ai-core/app/gemini_service.py \
+            services/python-ai-core/app/main.py \
+            services/python-ai-core/app/schemas.py
+
+  java-checks:
+    name: "Java 21 Build & Test"
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/java-ingestion
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+          cache: "maven"
+
+      - name: Build and run Maven tests
+        run: mvn -B test
+
+  repo-validation:
+    name: "Config, Templates & Copyright Check"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Validate YAML, JSON, and XML files
+        run: |
+          python3 - <<'EOF'
+          import glob, json, sys, xml.etree.ElementTree as ET
+          try:
+              import yaml
+          except ImportError:
+              print("PyYAML not preinstalled; skipping YAML check")
+              yaml = None
+
+          if yaml:
+              yaml_files = (
+                  glob.glob(".github/ISSUE_TEMPLATE/*.yml")
+                  + glob.glob(".github/workflows/*.yml")
+                  + ["docker-compose.yml", "render.yaml", "services/java-ingestion/src/main/resources/application.yml"]
+              )
+              for path in sorted(yaml_files):
+                  with open(path, "r", encoding="utf-8") as f:
+                      yaml.safe_load(f)
+                  print(f"[OK] YAML: {path}")
+
+          with open("vercel.json", "r", encoding="utf-8") as f:
+              json.load(f)
+          print("[OK] JSON: vercel.json")
+
+          ET.parse("services/java-ingestion/pom.xml")
+          print("[OK] XML: services/java-ingestion/pom.xml")
+          EOF
+
+      - name: Check copyright notice presence
+        run: |
+          python3 - <<'EOF'
+          import os, sys
+
+          MARKER = "Copyright (c) 2026 Kishan Sah"
+          SKIP_DIRS = {".git", "node_modules", "target", "__pycache__"}
+          EXTS = {".py", ".java", ".js", ".css", ".html"}
+          missing = []
+
+          for root, dirs, files in os.walk("."):
+              dirs[:] = [d for d in sorted(dirs) if d not in SKIP_DIRS]
+              for name in sorted(files):
+                  if os.path.splitext(name)[1].lower() in EXTS:
+                      path = os.path.join(root, name)
+                      with open(path, "r", encoding="utf-8") as f:
+                          head = f.read(500)
+                      if MARKER not in head:
+                          missing.append(path)
+
+          if missing:
+              print("::error::Missing copyright header in:")
+              for p in missing:
+                  print(f"  - {p}")
+              sys.exit(1)
+
+          print("[OK] All source files contain the required copyright header.")
+          EOF

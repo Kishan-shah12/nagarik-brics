@@ -1,0 +1,172 @@
+# Copyright (c) 2026 Kishan Sah (https://www.linkedin.com/in/kishan-sah-b97a73315/)
+# Licensed under the MIT License. See LICENSE in the project root for details.
+
+name: "PR Guard (Harmful & Non-Useful File Check)"
+
+# NOTE: pull_request_target is safe here ONLY because this workflow NEVER
+# checks out or executes untrusted PR code. It inspects file metadata via
+# the GitHub REST API only.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  pull-requests: write
+  issues: write
+  contents: read
+
+jobs:
+  inspect-pr-files:
+    name: "Inspect PR Files & Auto-Close if Unsafe"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Scan changed files for harmful or non-useful files
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const pull_number = context.payload.pull_request.number;
+
+            // Fetch all changed files in the PR (paginated)
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              owner,
+              repo,
+              pull_number,
+              per_page: 100,
+            });
+
+            if (!files || files.length === 0) {
+              const body = [
+                "### 🤖 PR Guard — Automatically Closed",
+                "",
+                "This Pull Request contains **no changed files**, so it has been automatically closed.",
+                "",
+                "If this was a mistake, please push your changes and reopen the PR. See [CONTRIBUTING.md](CONTRIBUTING.md) for help.",
+              ].join("\n");
+
+              await github.rest.issues.createComment({ owner, repo, issue_number: pull_number, body });
+              await github.rest.pulls.update({ owner, repo, pull_number, state: "closed" });
+              core.setFailed("PR closed automatically: no changed files.");
+              return;
+            }
+
+            // Patterns for harmful executables, archives, secrets, and junk/build artifacts
+            const HARMFUL_EXTS = new Set([
+              ".exe", ".dll", ".so", ".dylib", ".bin", ".bat", ".cmd", ".ps1",
+              ".vbs", ".scr", ".msi", ".dmg", ".pkg", ".apk", ".ipa", ".jar",
+              ".war", ".ear", ".class", ".pyc", ".pyo", ".pyd", ".zip", ".rar",
+              ".7z", ".tar", ".tgz", ".gz", ".bz2", ".xz"
+            ]);
+
+            const SECRET_FILE_PATTERNS = [
+              { regex: /(^|\/)\.env(\.(?!example$|sample$|template$).+)?$/i, reason: "Environment/secret file (`.env`)" },
+              { regex: /\.(pem|key|p12|pfx|jks|keystore)$/i, reason: "Private key or certificate file" },
+              { regex: /(^|\/)(id_rsa|id_ed25519|id_dsa)(\.pub)?$/i, reason: "SSH key file" },
+              { regex: /(^|\/)(credentials|secrets|service[-_]?account.*)\.json$/i, reason: "Credential / service-account JSON file" },
+            ];
+
+            const JUNK_FILE_PATTERNS = [
+              { regex: /(^|\/)\.DS_Store$/i, reason: "macOS metadata file (`.DS_Store`)" },
+              { regex: /(^|\/)(Thumbs\.db|desktop\.ini)$/i, reason: "Windows metadata junk file" },
+              { regex: /\.(log|tmp|bak|swp|swo|orig)$/i, reason: "Temporary, backup, or log file" },
+              { regex: /(^|\/)node_modules\//i, reason: "Committed `node_modules/` directory" },
+              { regex: /(^|\/)__pycache__\//i, reason: "Committed Python `__pycache__/` directory" },
+              { regex: /(^|\/)target\//i, reason: "Committed Maven `target/` build artifact" },
+              { regex: /(^|\/)\.idea\//i, reason: "Committed JetBrains `.idea/` folder" },
+              { regex: /(^|\/)\.vscode\//i, reason: "Committed editor `.vscode/` folder" },
+              { regex: /(^|\/)dist\//i, reason: "Committed `dist/` build output" },
+            ];
+
+            const MAX_LINES_CHANGED_PER_FILE = 10000;
+            const flagged = [];
+
+            for (const file of files) {
+              // Ignore pure deletions so contributors CAN clean up bad files
+              if (file.status === "removed") continue;
+
+              const filename = file.filename;
+              const lower = filename.toLowerCase();
+              const dotIdx = lower.lastIndexOf(".");
+              const ext = dotIdx !== -1 ? lower.slice(dotIdx) : "";
+
+              let reason = null;
+
+              if (HARMFUL_EXTS.has(ext)) {
+                reason = `Disallowed binary, executable, or archive extension (\`${ext}\`)`;
+              } else {
+                for (const rule of SECRET_FILE_PATTERNS) {
+                  if (rule.regex.test(filename)) {
+                    reason = rule.reason;
+                    break;
+                  }
+                }
+              }
+
+              if (!reason) {
+                for (const rule of JUNK_FILE_PATTERNS) {
+                  if (rule.regex.test(filename)) {
+                    reason = rule.reason;
+                    break;
+                  }
+                }
+              }
+
+              if (!reason && file.changes > MAX_LINES_CHANGED_PER_FILE) {
+                reason = `Suspiciously large diff (${file.changes} lines changed in a single file)`;
+              }
+
+              if (reason) {
+                flagged.push({ filename, reason });
+              }
+            }
+
+            if (flagged.length === 0) {
+              core.info(`PR Guard passed: ${files.length} file(s) inspected, none flagged.`);
+              return;
+            }
+
+            const listMarkdown = flagged
+              .map((item) => `- \`${item.filename}\` — ${item.reason}`)
+              .join("\n");
+
+            const commentBody = [
+              "### 🛡️ PR Guard — Pull Request Automatically Closed",
+              "",
+              "This Pull Request was automatically closed because it adds or modifies **harmful, sensitive, or non-useful files**:",
+              "",
+              listMarkdown,
+              "",
+              "#### ✅ How to Fix & Resubmit",
+              "1. Remove the flagged file(s) from your branch (and add them to `.gitignore` if needed).",
+              "2. If a secret or API key was accidentally committed, **rotate/revoke it immediately**.",
+              "3. Push the cleaned branch and open a new Pull Request following [CONTRIBUTING.md](CONTRIBUTING.md).",
+              "",
+              "If you believe this was a false positive, please contact the maintainer in an issue or via [LinkedIn](https://www.linkedin.com/in/kishan-sah-b97a73315/).",
+            ].join("\n");
+
+            await github.rest.issues.createComment({
+              owner,
+              repo,
+              issue_number: pull_number,
+              body: commentBody,
+            });
+
+            try {
+              await github.rest.issues.addLabels({
+                owner,
+                repo,
+                issue_number: pull_number,
+                labels: ["auto-closed"],
+              });
+            } catch (err) {
+              core.warning(`Could not apply label: ${err.message}`);
+            }
+
+            await github.rest.pulls.update({
+              owner,
+              repo,
+              pull_number,
+              state: "closed",
+            });
+
+            core.setFailed(`PR #${pull_number} automatically closed due to ${flagged.length} flagged file(s).`);
