@@ -1,0 +1,27 @@
+<!--
+  Copyright (c) 2026 Kishan Sah (https://www.linkedin.com/in/kishan-sah-b97a73315/)
+  Licensed under the MIT License. See LICENSE in the project root for details.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="NagarikBRICS Civic Connect">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#1E40AF"/>
+    </linearGradient>
+    <linearGradient id="pin" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#34D399"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+  </defs>
+  <!-- Rounded brand tile -->
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#bg)"/>
+  <!-- Subtle globe grid representing BRICS connectivity -->
+  <circle cx="30" cy="33" r="17" fill="none" stroke="#FFFFFF" stroke-opacity="0.92" stroke-width="2.6"/>
+  <ellipse cx="30" cy="33" rx="8.5" ry="17" fill="none" stroke="#FFFFFF" stroke-opacity="0.65" stroke-width="2"/>
+  <line x1="13" y1="33" x2="47" y2="33" stroke="#FFFFFF" stroke-opacity="0.65" stroke-width="2"/>
+  <path d="M16 24.5 Q30 28 44 24.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.5" stroke-width="1.8"/>
+  <path d="M16 41.5 Q30 38 44 41.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.5" stroke-width="1.8"/>
+  <!-- Accent location pin signifying mapped citizen needs -->
+  <path d="M46 11c-4.7 0-8.5 3.7-8.5 8.3 0 5.9 8.5 14.2 8.5 14.2s8.5-8.3 8.5-14.2C54.5 14.7 50.7 11 46 11z" fill="url(#pin)" stroke="#FFFFFF" stroke-width="2"/>
+  <circle cx="46" cy="19.3" r="3" fill="#FFFFFF"/>
+</svg>
