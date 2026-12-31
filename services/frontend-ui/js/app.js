@@ -150,10 +150,22 @@ const spreadOverlappingCoords = (items, getCoords) => {
     return adjusted;
 };
 
+const createPinIcon = () => L.divIcon({
+    className: 'selected-location-pin',
+    html: `<svg aria-hidden="true" viewBox="0 0 32 42" width="28" height="37" fill="none" xmlns="http://www.w3.org/2000/svg">
+             <path d="M16 1.5C8 1.5 1.5 7.9 1.5 15.8 1.5 26.5 16 40.5 16 40.5S30.5 26.5 30.5 15.8C30.5 7.9 24 1.5 16 1.5Z" fill="#2563EB" stroke="#FFFFFF" stroke-width="2.5"/>
+             <circle cx="16" cy="15.8" r="5.2" fill="#FFFFFF"/>
+           </svg>`,
+    iconSize: [28, 37],
+    iconAnchor: [14, 37],
+    popupAnchor: [0, -34]
+});
+
 const updateSelectedMarker = (lat, lng, shouldPan = false) => {
     if (!leafletMap || !isValidCoord(lat, lng)) return;
     if (!selectedLocationMarker) {
         selectedLocationMarker = L.marker([lat, lng], {
+            icon: createPinIcon(),
             title: 'Selected Feedback Location'
         }).addTo(leafletMap);
     } else {
@@ -186,9 +198,11 @@ const initLeafletMap = () => {
         scrollWheelZoom: true
     });
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors'
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png', {
+        subdomains: 'abcd',
+        maxZoom: 20,
+        tileSize: 256,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener noreferrer">CARTO</a>'
     }).addTo(leafletMap);
 
     hotspotLayerGroup = L.layerGroup().addTo(leafletMap);
