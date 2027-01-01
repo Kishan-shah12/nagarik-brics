@@ -20,7 +20,7 @@
 
   /* --- Text --- */
   --color-text-main:        #1F2937;
-  --color-text-muted:       #6B7280;
+  --color-text-muted:       #4B5563;
   --color-text-inverse:     #FFFFFF;
   
   /* --- Branding / Accents --- */
@@ -366,7 +366,7 @@ td {
   padding: 0.25rem 0.5rem;
   border-radius: 12px;
   background: var(--color-brand-light);
-  color: var(--color-brand-blue);
+  color: #1D4ED8;
   font-size: 0.7rem;
   font-weight: 600;
 }
@@ -391,9 +391,9 @@ td {
   font-size: 0.7rem;
   font-weight: 600;
 }
-.status-planned { background: #FEF3C7; color: #D97706; }
-.status-progress { background: #DBEAFE; color: #2563EB; }
-.status-complete { background: #D1FAE5; color: #059669; }
+.status-planned { background: #FEF3C7; color: #92400E; }
+.status-progress { background: #DBEAFE; color: #1D4ED8; }
+.status-complete { background: #D1FAE5; color: #065F46; }
 
 /* Progress Bar */
 .progress-track {

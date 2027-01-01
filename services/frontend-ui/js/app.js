@@ -198,11 +198,9 @@ const initLeafletMap = () => {
         scrollWheelZoom: true
     });
 
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png', {
-        subdomains: 'abcd',
-        maxZoom: 20,
-        tileSize: 256,
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener noreferrer">CARTO</a>'
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors'
     }).addTo(leafletMap);
 
     hotspotLayerGroup = L.layerGroup().addTo(leafletMap);
@@ -404,9 +402,10 @@ const renderRecommendations = (recs) => {
     });
 
     uniqueRecs.forEach(rec => {
-        const title = sanitizeHTML(rec.title);
-        const status = sanitizeHTML(rec.status);
-        const score = rec.priority_score.toFixed(1);
+        const title = String(rec.title || 'Untitled Project');
+        const status = String(rec.status || 'planned');
+        const numericScore = Number.isFinite(Number(rec.priority_score)) ? Number(rec.priority_score) : 0;
+        const score = numericScore.toFixed(1);
         
         let statusClass = 'status-planned';
         if (status.toLowerCase().includes('progress')) statusClass = 'status-progress';
@@ -425,7 +424,7 @@ const renderRecommendations = (recs) => {
         
         const tdScore = document.createElement('td');
         tdScore.innerHTML = `<strong>${score}</strong>
-            <div class="progress-track"><div class="progress-fill" style="width:${Math.min(100, score)}%"></div></div>`;
+            <div class="progress-track"><div class="progress-fill" style="width:${Math.max(0, Math.min(100, numericScore))}%"></div></div>`;
             
         tr.appendChild(tdTitle);
         tr.appendChild(tdStatus);
@@ -444,7 +443,7 @@ const fetchAndRenderFeedback = async () => {
             renderIndividualRequests(result.data);
             feedbackTableBody.innerHTML = result.data.map(item => `
                 <tr>
-                    <td>${item.source || 'App'}</td>
+                    <td>${sanitizeHTML(item.source || 'App')}</td>
                     <td>${sanitizeHTML(item.message)}</td>
                     <td><span class="tag">${sanitizeHTML(item.tag)}</span></td>
                     <td><span class="urgency-indicator ${item.urgency >= 7 ? 'high' : (item.urgency >= 4 ? 'medium' : 'low')}">!</span></td>
